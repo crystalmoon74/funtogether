@@ -179,7 +179,8 @@ export function selectDiverse(ranked: Restaurant[], count: number, keep: Restaur
     let best = 0;
     let bestScore = -Infinity;
     pool.forEach((r, i) => {
-      const s = r.score - (kindsTaken.includes(r.kinds[0]) ? 0.3 : 0);
+      // 같은 업종이 이미 뽑힌 만큼 감점: 선호 업종이 2개면 2곳씩 고르게 나뉜다.
+      const s = r.score - 0.3 * kindsTaken.filter((k) => k === r.kinds[0]).length;
       if (s > bestScore) [best, bestScore] = [i, s];
     });
     out.push(pool.splice(best, 1)[0]);

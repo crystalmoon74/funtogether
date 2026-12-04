@@ -23,7 +23,7 @@ const OFFLINE = process.argv.includes("--offline"); // 이미 받은 .data/licen
 // EPSG:5174 (보정계수 없는 Bessel 중부원점 TM) → WGS84
 const TM = "+proj=tmerc +lat_0=38 +lon_0=127.0028902777778 +k=1 +x_0=200000 +y_0=500000 +ellps=bessel +units=m +no_defs +towgs84=-115.80,474.99,674.11,1.16,-2.31,-1.63,6.43";
 
-// 서울 25개 구 개방자치단체코드
+// 서울 25개 구(개방자치단체코드는 참고용)
 const SEOUL_GU = {
   종로구: "3000000", 중구: "3010000", 용산구: "3020000", 성동구: "3030000", 광진구: "3040000",
   동대문구: "3050000", 중랑구: "3060000", 성북구: "3070000", 강북구: "3080000", 도봉구: "3090000",
@@ -43,71 +43,57 @@ async function env(name) {
   }
 }
 
-async function call(key, params, tries = 4) {
+async function call(key, params, tries = 8) {
   const url = new URL(API);
   url.searchParams.set("serviceKey", key);
   url.searchParams.set("type", "json");
-  url.searchParams.set("returnType", "json");
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
   for (let i = 1; ; i++) {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(60000) });
+      const res = await fetch(url, { signal: AbortSignal.timeout(90000) });
       const text = await res.text();
-      if (!res.ok || text.trimStart().startsWith("<")) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
-      const body = JSON.parse(text).response?.body ?? JSON.parse(text).body;
+      // 공공데이터포털 게이트웨이는 504(SERVICETIMEOUT)를 자주 돌려준다: 잠시 쉬었다 다시 부른다.
+      if (!res.ok || !text.trimStart().startsWith("{")) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
+      const json = JSON.parse(text);
+      const body = json.response?.body ?? json.body;
       if (!body) throw new Error(`응답 형식이 예상과 다름: ${text.slice(0, 200)}`);
       const raw = body.items?.item ?? body.items ?? [];
       return { total: Number(body.totalCount ?? 0), items: Array.isArray(raw) ? raw : [raw] };
     } catch (e) {
       if (i >= tries) throw e;
-      await new Promise((r) => setTimeout(r, 1500 * i));
+      await new Promise((r) => setTimeout(r, 2000 * i));
     }
   }
 }
 
-/** 구 코드로 거르는 조건 이름은 문서에 없어 몇 가지를 시험해 본다. 걸러지면 그 이름을 쓴다. */
-async function findFilter(key) {
-  const all = (await call(key, { pageNo: 1, numOfRows: 1 })).total;
-  for (const name of ["cond[OPN_ATMY_GRP_CD::EQ]", "OPN_ATMY_GRP_CD", "opnAtmyGrpCd", "localCode"]) {
-    try {
-      const { total, items } = await call(key, { pageNo: 1, numOfRows: 1, [name]: SEOUL_GU.강남구 }, 1);
-      if (total > 0 && total < all && items[0]?.OPN_ATMY_GRP_CD === SEOUL_GU.강남구) return { name, all };
-    } catch {
-      /* 다음 이름 */
-    }
-  }
-  return { name: null, all };
-}
+// 구 코드 필터는 응답이 없고(시간 초과), 주소 LIKE 조건은 동작한다.
+// 옛 가게는 지번주소만, 새 가게는 도로명주소만 있는 경우가 있어 둘 다 받아 관리번호로 합친다.
+const ADDR_FILTERS = ["cond[LOTNO_ADDR::LIKE]", "cond[ROAD_NM_ADDR::LIKE]"];
 
 async function download(key) {
   await fs.mkdir(CACHE, { recursive: true });
-  const { name, all } = await findFilter(key);
-  console.log(`전국 ${all.toLocaleString()}건. 구 코드 필터: ${name ?? "없음(전체를 받아 서울만 남김)"}`);
-  const jobs = name ? Object.entries(SEOUL_GU).map(([gu, code]) => ({ file: `${gu}.json`, filter: { [name]: code } })) : [{ file: "all.json", filter: {} }];
-  for (const job of jobs) {
-    const file = path.join(CACHE, job.file);
+  for (const gu of Object.keys(SEOUL_GU)) {
+    const file = path.join(CACHE, `${gu}.json`);
     try {
       await fs.access(file);
       continue; // 이미 받음(다시 받으려면 .data/licenses 를 지운다)
     } catch {}
-    const rows = [];
-    const per = 1000;
-    const first = await call(key, { pageNo: 1, numOfRows: per, ...job.filter });
-    const pages = Math.ceil(first.total / per);
-    const keep = (items) => {
-      for (const it of items) {
-        if (!name && !String(it.ROAD_NM_ADDR || it.LOTNO_ADDR || "").startsWith("서울")) continue;
-        rows.push(slim(it));
+    const rows = new Map();
+    for (const name of ADDR_FILTERS) {
+      const filter = { [name]: `서울특별시 ${gu}` };
+      const per = 1000;
+      const first = await call(key, { pageNo: 1, numOfRows: per, ...filter });
+      const pages = Math.ceil(first.total / per);
+      const keep = (items) => items.forEach((it) => rows.set(`${it.OPN_ATMY_GRP_CD}:${it.MNG_NO}`, slim(it)));
+      keep(first.items);
+      for (let p = 2; p <= pages; p += 4) {
+        const batch = await Promise.all([p, p + 1, p + 2, p + 3].filter((x) => x <= pages).map((x) => call(key, { pageNo: x, numOfRows: per, ...filter })));
+        batch.forEach((b) => keep(b.items));
+        process.stdout.write(`${gu} ${name.includes("LOTNO") ? "지번" : "도로명"} ${Math.min(p + 3, pages)}/${pages}쪽   `);
       }
-    };
-    keep(first.items);
-    for (let p = 2; p <= pages; p += 4) {
-      const batch = await Promise.all([p, p + 1, p + 2, p + 3].filter((x) => x <= pages).map((x) => call(key, { pageNo: x, numOfRows: per, ...job.filter })));
-      batch.forEach((b) => keep(b.items));
-      process.stdout.write(`\r${job.file} ${Math.min(p + 3, pages)}/${pages}쪽`);
     }
-    await fs.writeFile(file, JSON.stringify(rows), "utf8");
-    console.log(`\r${job.file}: ${rows.length.toLocaleString()}건 저장${" ".repeat(20)}`);
+    await fs.writeFile(file, JSON.stringify([...rows.values()]), "utf8");
+    console.log(`${gu}: ${rows.size.toLocaleString()}건 저장${" ".repeat(30)}`);
   }
 }
 
