@@ -20,7 +20,7 @@ npm run dev                   # http://localhost:3000
 
 ## 배포 (Vercel)
 1. [vercel.com/new](https://vercel.com/new)에서 이 GitHub 저장소를 Import → Framework는 Next.js 자동 인식, 그대로 Deploy
-2. 프로젝트 > Storage > Upstash for Redis(무료 플랜) 연결 → `KV_REST_API_URL`, `KV_REST_API_TOKEN` 환경변수가 자동 추가됨
+2. 프로젝트 > Storage > Create Database > Upstash for Redis(Free 플랜) → Connect 단계에서 Custom Prefix를 `KV`로 입력 → `KV_REST_API_URL`, `KV_REST_API_TOKEN` 환경변수가 자동 추가됨
 3. Deployments에서 Redeploy. 이후 `main`에 push할 때마다 자동 배포
 
 Redis를 연결하지 않으면 서버 임시 폴더에 저장돼 모임이 금방 사라지고, 친구 투표가 합쳐지지 않을 수 있습니다.
