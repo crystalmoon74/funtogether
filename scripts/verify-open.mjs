@@ -73,7 +73,7 @@ const ADDR_FILTERS = ["cond[LOTNO_ADDR::LIKE]", "cond[ROAD_NM_ADDR::LIKE]"];
 async function download(key) {
   await fs.mkdir(CACHE, { recursive: true });
   for (const gu of Object.keys(SEOUL_GU)) {
-    const file = path.join(CACHE, `${gu}.json`);
+    const file = path.join(CACHE, `${gu}.json`);
     try {
       await fs.access(file);
       continue; // 이미 받음(다시 받으려면 .data/licenses 를 지운다)
@@ -81,15 +81,17 @@ async function download(key) {
     const rows = new Map();
     for (const name of ADDR_FILTERS) {
       const filter = { [name]: `서울특별시 ${gu}` };
-      const per = 1000;
+      const per = 100; // API가 한 번에 최대 100건만 준다
       const first = await call(key, { pageNo: 1, numOfRows: per, ...filter });
       const pages = Math.ceil(first.total / per);
       const keep = (items) => items.forEach((it) => rows.set(`${it.OPN_ATMY_GRP_CD}:${it.MNG_NO}`, slim(it)));
       keep(first.items);
-      for (let p = 2; p <= pages; p += 4) {
-        const batch = await Promise.all([p, p + 1, p + 2, p + 3].filter((x) => x <= pages).map((x) => call(key, { pageNo: x, numOfRows: per, ...filter })));
+      // 주소 LIKE 조회는 한 번에 20~60초 걸려 8개씩 동시에 부른다(서울 전체 약 6천 번 호출, 개발계정 하루 한도 1만 번).
+      const PAR = 8;
+      for (let p = 2; p <= pages; p += PAR) {
+        const batch = await Promise.all(Array.from({ length: PAR }, (_, i) => p + i).filter((x) => x <= pages).map((x) => call(key, { pageNo: x, numOfRows: per, ...filter })));
         batch.forEach((b) => keep(b.items));
-        process.stdout.write(`${gu} ${name.includes("LOTNO") ? "지번" : "도로명"} ${Math.min(p + 3, pages)}/${pages}쪽   `);
+        process.stdout.write(`${gu} ${name.includes("LOTNO") ? "지번" : "도로명"} ${Math.min(p + PAR - 1, pages)}/${pages}쪽   `);
       }
     }
     await fs.writeFile(file, JSON.stringify([...rows.values()]), "utf8");
