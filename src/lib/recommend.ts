@@ -1,5 +1,5 @@
 import { rankHotspots } from "./fairness";
-import { MIN_PICKS, PICK_COUNT, rankRestaurants, selectDiverse } from "./restaurants";
+import { MIN_PICKS, OPEN_CHECKED_AT, PICK_COUNT, rankRestaurants, selectDiverse } from "./restaurants";
 import { HOTSPOTS } from "./stations";
 import type { Area, Friend, Meeting, MeetingView, Prefs } from "./types";
 
@@ -29,6 +29,7 @@ export async function buildArea(friends: Friend[], prefs: Prefs, excludedAreas: 
         times: r.times,
         restaurants: picks,
         restaurantSource: source,
+        ...(source === "osm" && OPEN_CHECKED_AT ? { openCheckedAt: OPEN_CHECKED_AT } : {}),
       },
     };
   }

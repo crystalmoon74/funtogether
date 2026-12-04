@@ -3,6 +3,8 @@
 // - KAKAO_REST_API_KEY가 있으면 카카오 로컬 API(실시간, 업종 분류 정확)
 // - 없으면 OpenStreetMap 스냅샷(src/data/restaurants.json, © OpenStreetMap contributors, ODbL).
 //   OSM에는 평점·가격 정보가 없어 상호명·업종 태그로 음식 종류/주종/분위기를 추정한다.
+//   scripts/verify-open.mjs 로 행정안전부 인허가 데이터와 대조해 폐업한 곳은 빼고,
+//   영업 중으로 확인된 곳에는 openSince(인허가 연도)를 붙여 둔다.
 import raw from "@/data/restaurants.json";
 import type { Hotspot } from "./stations";
 import type { Friend, Prefs, Restaurant } from "./types";
@@ -12,9 +14,14 @@ export const MIN_PICKS = 3;
 
 type OsmRow = {
   id: string; name: string; kinds: string[]; drinks: string[]; moods: string[];
-  lat: number; lng: number; addr: string; dist: number;
+  lat: number; lng: number; addr: string; dist: number; openSince?: string;
 };
-const OSM = (raw as { byHotspot: Record<string, OsmRow[]> }).byHotspot;
+const SNAPSHOT = raw as { byHotspot: Record<string, OsmRow[]>; openCheckedAt?: string };
+const OSM = SNAPSHOT.byHotspot;
+/** 스냅샷 영업 확인 날짜(YYYY-MM-DD). 없으면 아직 확인 전. */
+export const OPEN_CHECKED_AT = SNAPSHOT.openCheckedAt;
+/** 영업 확인이 안 된 스냅샷 식당의 감점: 확인된 곳을 먼저 보여 주되 취향 일치를 뒤집지는 않을 만큼 */
+const UNVERIFIED_PENALTY = 0.08;
 
 /** 선호 '음식 종류' 선택지 → 데이터의 업종 이름 */
 const CUISINE_KIND: Record<string, string> = {
@@ -24,6 +31,8 @@ const CUISINE_KIND: Record<string, string> = {
 type Item = {
   id: string; name: string; kinds: string[]; drinks: string[]; moods: string[];
   address: string; url: string; dist: number;
+  /** 영업 확인 여부. kakao = 실시간 검색, 연도 문자열 = 인허가 데이터로 확인, 없으면 미확인 */
+  open?: "kakao" | string;
 };
 
 const pinUrl = (name: string, lat: number, lng: number) =>
@@ -32,7 +41,7 @@ const pinUrl = (name: string, lat: number, lng: number) =>
 function osmItems(h: Hotspot): Item[] {
   return (OSM[h.id] ?? []).map((r) => ({
     id: r.id, name: r.name, kinds: r.kinds, drinks: r.drinks, moods: r.moods,
-    address: r.addr, url: pinUrl(r.name, r.lat, r.lng), dist: r.dist,
+    address: r.addr, url: pinUrl(r.name, r.lat, r.lng), dist: r.dist, open: r.openSince,
   }));
 }
 
@@ -89,6 +98,7 @@ async function kakaoItems(h: Hotspot, prefs: Prefs, key: string): Promise<Item[]
       id: `kakao-${d.id}`, name: d.place_name, kinds: tagsOf(cat, KAKAO_KIND),
       drinks: tagsOf(cat, KAKAO_DRINK), moods: tagsOf(cat, KAKAO_MOOD),
       address: d.road_address_name || d.address_name, url: d.place_url, dist: Number(d.distance) || 500,
+      open: "kakao",
     });
   }
   return out;
@@ -115,18 +125,23 @@ function score(it: Item, prefs: Prefs, friends: Friend[]): Restaurant | null {
 
   const barOnly = it.kinds.length === 1 && it.kinds[0] === "술집";
   const noAlcohol = friends.some((f) => f.noAlcohol) || prefs.drinks.includes("무알콜");
-  const penalty = noAlcohol && barOnly ? 0.25 : 0;
+  const unverified = it.open === undefined && OPEN_CHECKED_AT ? UNVERIFIED_PENALTY : 0;
+  const penalty = (noAlcohol && barOnly ? 0.25 : 0) + unverified;
+  const since = it.open && /^\d{4}$/.test(it.open) ? Number(it.open) : null;
+  const years = since ? new Date().getFullYear() - since : 0;
 
   const reasons: string[] = [];
   if (c === 1) reasons.push(`${it.kinds.filter((k) => wantKinds.includes(k)).join("·")} 선호`);
   if (d === 1) reasons.push(`${it.drinks.filter((x) => wantDrinks.includes(x)).join("·")} 가능성 높음`);
   if (m === 1) reasons.push(`${it.moods.filter((x) => prefs.moods.includes(x)).join("·")} 분위기`);
+  if (years >= 10) reasons.push(`${since}년부터 영업`);
+  if (noAlcohol && barOnly) reasons.push("술 위주라 안 마시는 친구 고려 필요");
+  // 도보 시간은 항상 마지막(화면에서는 이름 옆에 따로 보여 준다)
   reasons.push(`역에서 도보 약 ${Math.max(1, Math.round(it.dist / 70))}분`);
-  if (penalty) reasons.push("술 위주라 안 마시는 친구 고려 필요");
 
   return {
     id: it.id, name: it.name, kinds: it.kinds, address: it.address, url: it.url,
-    distanceM: it.dist, reasons, score: Math.round((0.65 * pref + 0.35 * near - penalty) * 1000) / 1000,
+    distanceM: it.dist, reasons, openVerified: it.open !== undefined, score: Math.round((0.65 * pref + 0.35 * near - penalty) * 1000) / 1000,
   };
 }
 

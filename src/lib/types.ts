@@ -40,6 +40,8 @@ export type Restaurant = {
   url: string;
   distanceM: number;
   reasons: string[];
+  /** 영업 중임을 확인했는지(카카오 실시간 검색 또는 인허가 데이터). 옛 모임 데이터에는 없다. */
+  openVerified?: boolean;
   score: number;
 };
 
@@ -56,6 +58,8 @@ export type Area = {
   restaurants: Restaurant[];
   /** kakao = 카카오 로컬 API, osm = OpenStreetMap 스냅샷 */
   restaurantSource: "kakao" | "osm";
+  /** OSM 스냅샷의 영업 확인 날짜 */
+  openCheckedAt?: string;
 };
 
 export type Vote = { friendId: string; restaurantId: string; at: string };

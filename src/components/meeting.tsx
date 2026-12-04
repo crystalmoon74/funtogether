@@ -155,6 +155,11 @@ export function RestaurantCard({
               </span>
             ))}
             <span className="text-[11px] text-faint">· 도보 {Math.max(1, Math.round(r.distanceM / 70))}분</span>
+            {r.openVerified && area.restaurantSource === "osm" && (
+              <span className="text-[11px] font-medium text-pine" title="행정안전부 인허가 데이터에서 영업 중으로 확인">
+                · 영업 확인
+              </span>
+            )}
             {winner && (
               <span className="rounded-full bg-holly px-2 py-0.5 text-[11px] font-bold text-white">1위</span>
             )}
@@ -209,8 +214,12 @@ export function SourceNote({ area }: { area: Area }) {
   return (
     <p className="text-xs leading-relaxed text-faint">
       {area.restaurantSource === "osm"
-        ? "식당은 OpenStreetMap에 등록된 곳 중 상호명·업종으로 취향을 추정해 골랐어요. 평점·영업시간 정보가 없으니 '후기 검색'으로 확인해 보세요."
-        : "식당은 카카오 로컬 검색 결과를 취향 일치도와 역까지 거리로 골랐어요."}
+        ? `식당은 OpenStreetMap에 등록된 곳 중 상호명·업종으로 취향을 추정해 골랐어요.${
+            area.openCheckedAt
+              ? ` ${area.openCheckedAt.slice(0, 4)}년 ${Number(area.openCheckedAt.slice(5, 7))}월 ${Number(area.openCheckedAt.slice(8, 10))}일 행정안전부 인허가 정보로 폐업한 곳은 뺐고, '영업 확인'은 영업 중으로 등록된 곳이에요.`
+              : ""
+          } 평점·영업시간 정보가 없으니 '후기 검색'으로 확인해 보세요.`
+        : "식당은 카카오 로컬 검색 결과(지금 영업 중인 곳)를 취향 일치도와 역까지 거리로 골랐어요."}
       {area.times.some((t) => t.estimated) && " 이동시간 앞의 '약'은 역 간 거리로 계산한 추정치예요."}
     </p>
   );

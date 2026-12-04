@@ -25,6 +25,23 @@ npm run dev                   # http://localhost:3000
 
 Redis를 연결하지 않으면 서버 임시 폴더에 저장돼 모임이 금방 사라지고, 친구 투표가 합쳐지지 않을 수 있습니다.
 
+## 카카오 로컬 검색 연결(식당 실시간 검색)
+1. [developers.kakao.com](https://developers.kakao.com) > 내 애플리케이션 > 애플리케이션 추가
+2. 앱 설정 > 앱 키에서 **REST API 키** 복사. 제품 설정에서 **카카오맵 사용 설정을 ON**(새 앱은 이걸 켜야 로컬 API가 응답함)
+3. 로컬: `.env.local`에 `KAKAO_REST_API_KEY=...` / 배포: Vercel 프로젝트 > Settings > Environment Variables에 같은 이름으로 추가 후 Redeploy
+
+키가 있으면 식당은 카카오에서 실시간으로 검색하므로 폐업한 가게가 거의 나오지 않습니다. 결과가 3곳 미만이면 OSM 스냅샷을 씁니다.
+
+## 식당 스냅샷 폐업 확인
+OSM 스냅샷은 오래된 가게가 남아 있을 수 있어, 행정안전부 일반음식점 인허가 정보와 대조합니다.
+1. [공공데이터포털 '행정안전부_식품_일반음식점 조회서비스'](https://www.data.go.kr/data/15154916/openapi.do)에서 활용신청(자동 승인, 무료)
+2. 마이페이지의 **일반 인증키(Decoding)**를 `.env.local`의 `DATA_GO_KR_KEY=`에 입력
+3. `node scripts/verify-open.mjs --dry`로 결과 확인 → `node scripts/verify-open.mjs`로 반영 후 커밋
+
+이름이 같고 80m 안(또는 도로명주소가 같은) 인허가 기록을 찾아, 영업 중이면 `openSince`(인허가 연도)를 붙이고 폐업·휴업 기록만 있으면 뺍니다.
+인허가에 없는 곳(카페·분식 등 휴게음식점)은 남기되 점수를 조금 낮춥니다. 화면에는 '영업 확인'과 10년 넘은 가게의 'OOOO년부터 영업'이 표시됩니다.
+받은 원본은 `.data/licenses`에 캐시되며(커밋하지 않음), 다시 받으려면 이 폴더를 지웁니다.
+
 ## 구조
 - `src/data/stations.json` — 서울 지하철·광역철도 역 307곳(이름, 좌표, 노선, 별칭)
 - `src/data/restaurants.json` — 후보 상권 48곳 반경 650m 식당 스냅샷(상권당 최대 150곳, 체인점 제외)
