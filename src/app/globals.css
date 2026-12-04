@@ -1,26 +1,95 @@
 @import "tailwindcss";
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* 크리스마스 테마: 눈 내린 크림 바탕 + 전나무 초록 + 홀리 빨강 + 금빛 포인트 */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+    "Malgun Gothic", sans-serif;
+  --color-paper: #fbf8f2;
+  --color-sand: #f2ede2;
+  --color-line: #e7e0d2;
+  --color-ink: #1c2a23;
+  --color-muted: #5f6b64;
+  --color-faint: #98a09a;
+  --color-pine: #1f5c3f;
+  --color-pine-deep: #164630;
+  --color-pine-soft: #e4efe7;
+  --color-holly: #c8312f;
+  --color-holly-deep: #a32421;
+  --color-holly-soft: #fbe8e5;
+  --color-gold: #d9a441;
+  --color-gold-soft: #fbf1da;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  word-break: keep-all;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  /* 은은한 눈송이 점 무늬 */
+  background-image:
+    radial-gradient(circle at 20% 30%, rgba(31, 92, 63, 0.05) 1.5px, transparent 2px),
+    radial-gradient(circle at 70% 80%, rgba(200, 49, 47, 0.045) 1.5px, transparent 2px);
+  background-size: 64px 64px, 88px 88px;
+}
+
+::selection {
+  background: var(--color-holly-soft);
+}
+
+input,
+select {
+  accent-color: var(--color-pine);
+}
+
+.eyebrow {
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  color: var(--color-holly);
+  font-weight: 600;
+}
+
+/* 트리 전구 반짝임 */
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.twinkle {
+  animation: twinkle 2.4s ease-in-out infinite;
+}
+.twinkle-2 {
+  animation: twinkle 2.4s ease-in-out 0.8s infinite;
+}
+.twinkle-3 {
+  animation: twinkle 2.4s ease-in-out 1.6s infinite;
+}
+
+/* 방울 살짝 흔들림 */
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+.sway {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  animation: sway 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .twinkle,
+  .twinkle-2,
+  .twinkle-3,
+  .sway {
+    animation: none;
+  }
 }
