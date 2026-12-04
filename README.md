@@ -42,6 +42,14 @@ OSM 스냅샷은 오래된 가게가 남아 있을 수 있어, 지방행정 인�
 인허가에 없는 곳(카페·분식 등 휴게음식점)은 남기되 점수를 조금 낮춥니다. 화면에는 '영업 확인'과 10년 넘은 가게의 'OOOO년부터 영업'이 표시됩니다.
 받은 원본은 `.data/licenses`에 캐시되며(커밋하지 않음), 다시 받으려면 이 폴더를 지웁니다.
 
+### 정기 갱신(한두 달에 한 번 권장)
+1. 이전에 받은 원본 지우기: `.data/licenses` 폴더 삭제(남아 있으면 옛 데이터로 대조함)
+2. `node scripts/verify-open.mjs --dry` → 콘솔 요약과 `.data/removed.tsv`로 빠질 가게 확인
+3. `node scripts/verify-open.mjs` → `src/data/restaurants.json`에 반영(확인 날짜 `openCheckedAt` 갱신)
+4. `git add src/data/restaurants.json` 후 커밋·push → Vercel 자동 배포
+
+이미 반영된 스냅샷에 다시 돌려도 됩니다. 폐업한 곳은 이미 빠져 있고, 영업 확인 표시는 매번 새로 매깁니다.
+
 ## 구조
 - `src/data/stations.json` — 서울 지하철·광역철도 역 307곳(이름, 좌표, 노선, 별칭)
 - `src/data/restaurants.json` — 후보 상권 48곳 반경 650m 식당 스냅샷(상권당 최대 150곳, 체인점 제외)
