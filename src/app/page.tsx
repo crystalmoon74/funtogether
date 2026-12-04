@@ -36,6 +36,25 @@ export default function CreatePage() {
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
 
   const filled = rows.filter((r) => r.name.trim() || r.origin);
+  const dirty =
+    !!title || !!date || time !== "19:00" || rows.length !== 3 ||
+    rows.some((r) => r.name || r.origin || r.noAlcohol || r.dislikes) ||
+    moods.length + drinks.length + cuisines.length > 0 || budget !== "any";
+
+  /** 입력한 내용을 모두 지우고 첫 화면 상태로 되돌린다. 새 줄 key로 역 검색 칸도 새로 그린다. */
+  function reset() {
+    if (!window.confirm("입력한 내용을 모두 지우고 처음부터 다시 할까요?")) return;
+    setTitle("");
+    setDate("");
+    setTime("19:00");
+    setRows([emptyRow(), emptyRow(), emptyRow()]);
+    setMoods([]);
+    setDrinks([]);
+    setCuisines([]);
+    setBudget("any");
+    setError("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
   const ready = filled.length >= 2 && filled.every((r) => r.name.trim() && r.origin);
 
   async function submit(e: React.FormEvent) {
@@ -226,8 +245,18 @@ export default function CreatePage() {
 
       {error && <Notice tone="error">{error}</Notice>}
 
-      <div className="sticky bottom-4 pt-2">
-        <button type="submit" disabled={busy} className={`${btn.primary} w-full py-3.5 shadow-[0_10px_30px_rgba(31,30,29,0.18)]`}>
+      <div className="sticky bottom-4 flex gap-2 pt-2">
+        {dirty && (
+          <button
+            type="button"
+            onClick={reset}
+            disabled={busy}
+            className={`${btn.ghost} shrink-0 py-3.5 shadow-[0_10px_30px_rgba(31,30,29,0.12)]`}
+          >
+            <span aria-hidden>↺</span> 처음부터
+          </button>
+        )}
+        <button type="submit" disabled={busy} className={`${btn.primary} min-w-0 flex-1 py-3.5 shadow-[0_10px_30px_rgba(31,30,29,0.18)]`}>
           {busy ? "이동시간 계산 중…" : "만남 지역 추천받기"}
           {!busy && <span aria-hidden>→</span>}
         </button>
