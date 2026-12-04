@@ -24,6 +24,9 @@
 body {
   font-family: var(--font-sans);
   word-break: keep-all;
+  /* 띄어쓰기 없는 긴 단어가 화면을 넘지 않게 */
+  overflow-wrap: anywhere;
+  overflow-x: clip;
   letter-spacing: -0.01em;
   -webkit-font-smoothing: antialiased;
   /* 은은한 눈송이 점 무늬 */

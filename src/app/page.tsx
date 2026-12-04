@@ -13,6 +13,9 @@ const BUDGET_LABEL: Record<Budget, string> = {
   any: "상관없음", "~2": "~2만", "2~4": "2~4만", "4~6": "4~6만", "6~": "6만+",
 };
 
+// iOS Safari의 날짜·시간 칸은 고유 최소 폭이 있어 칸을 넘친다: 폭을 칸에 맞추고 기본 모양을 끈다.
+const dateCls = "block min-w-0 appearance-none h-[46px] text-left [&::-webkit-date-and-time-value]:text-left";
+
 let seq = 0;
 const emptyRow = (): Row => ({ key: ++seq, name: "", origin: null, noAlcohol: false, dislikes: "" });
 
@@ -74,8 +77,8 @@ export default function CreatePage() {
     <form onSubmit={submit} className="space-y-4">
       <header className="mb-8">
         <div className="relative overflow-hidden rounded-3xl bg-pine px-6 pb-6 pt-7 text-paper">
-          <Tree light className="pointer-events-none absolute -bottom-2 right-2 h-40 w-32 sm:right-6" />
-          <Gift className="pointer-events-none absolute bottom-2 right-32 h-9 w-9 sm:right-36" color="#c8312f" />
+          <Tree light className="pointer-events-none absolute -bottom-2 right-1 h-28 w-20 sm:right-6 sm:h-40 sm:w-32" />
+          <Gift className="pointer-events-none absolute bottom-2 right-36 hidden h-9 w-9 sm:block" color="#c8312f" />
           <Snowflake className="absolute left-[58%] top-5 h-4 w-4 text-paper/30" />
           <Snowflake className="absolute left-[46%] top-16 h-3 w-3 text-paper/20" />
           <p className="inline-flex items-center gap-1.5 rounded-full bg-holly px-2.5 py-1 text-[11px] font-bold tracking-wide text-white">
@@ -86,7 +89,7 @@ export default function CreatePage() {
             <br />
             <span className="text-gold">한 곳</span>에서 만나요
           </h1>
-          <p className="relative mt-3 max-w-[19rem] text-[14px] leading-relaxed text-paper/80">
+          <p className="relative mt-3 max-w-[19rem] pr-16 text-[14px] leading-relaxed text-paper/80 sm:pr-0">
             출발역과 취향만 넣으면 이동시간이 가장 고른 지역 한 곳과 그 동네 식당 4곳을 골라 드려요.
           </p>
         </div>
@@ -111,8 +114,14 @@ export default function CreatePage() {
             className={inputCls}
           />
           <div className="grid grid-cols-2 gap-2">
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} aria-label="날짜" />
-            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={inputCls} aria-label="시간" />
+            <label className="min-w-0">
+              <span className="mb-1 block text-xs font-medium text-muted">날짜</span>
+              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${inputCls} ${dateCls}`} />
+            </label>
+            <label className="min-w-0">
+              <span className="mb-1 block text-xs font-medium text-muted">시간</span>
+              <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={`${inputCls} ${dateCls}`} />
+            </label>
           </div>
           <p className="text-xs text-faint">날짜를 비워 두면 다가오는 토요일로 잡아요.</p>
         </div>
@@ -124,7 +133,7 @@ export default function CreatePage() {
         hint={
           <>
             본인을 포함해 2~12명. 출발지는 <b className="font-medium text-ink">서울 지하철역 307곳</b> 중에서 골라요
-            (1~9호선, 경의중앙·수인분당·신분당·공항철도·경춘·우이신설·신림선 등). 집이 역에서 멀다면 평소 타는 역을 고르면 돼요.
+            (1~9호선, 경의중앙, 수인분당, 신분당, 공항철도, 경춘, 우이신설, 신림선 등). 집이 역에서 멀다면 평소 타는 역을 고르면 돼요.
             이름 일부나 초성(ㄱㅇ → 거여)으로 찾거나 &lsquo;노선별&rsquo;에서 고를 수 있어요.
           </>
         }
