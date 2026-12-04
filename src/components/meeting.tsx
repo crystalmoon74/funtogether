@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Card, StationName, TimeBars } from "@/components/ui";
 import { Tree } from "@/components/xmas";
@@ -230,6 +231,7 @@ export function FinalCard({ meeting }: { meeting: MeetingView }) {
   const r = area?.restaurants.find((x) => x.id === meeting.final?.restaurantId);
   if (!area || !r) return null;
   return (
+    <>
     <section className="relative overflow-hidden rounded-3xl bg-pine text-paper">
       <Tree light className="pointer-events-none absolute -bottom-3 right-1 h-32 w-24 opacity-90" />
       <div className="relative p-5 pr-28">
@@ -254,5 +256,12 @@ export function FinalCard({ meeting }: { meeting: MeetingView }) {
         </div>
       </div>
     </section>
+    <Link
+      href="/"
+      className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-line bg-white py-3 text-sm font-semibold text-pine transition hover:border-pine/40"
+    >
+      <span aria-hidden>＋</span> 새 모임 만들기
+    </Link>
+    </>
   );
 }

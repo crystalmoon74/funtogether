@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Chips, Notice, Section, StationPicker, btn, inputCls } from "@/components/ui";
 import { Gift, Snowflake, Tree } from "@/components/xmas";
 import { CUISINE_OPTIONS, DRINK_OPTIONS, MOOD_OPTIONS } from "@/lib/options";
@@ -44,6 +44,11 @@ export default function CreatePage() {
   /** 입력한 내용을 모두 지우고 첫 화면 상태로 되돌린다. 새 줄 key로 역 검색 칸도 새로 그린다. */
   function reset() {
     if (!window.confirm("입력한 내용을 모두 지우고 처음부터 다시 할까요?")) return;
+    clearForm();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function clearForm() {
     setTitle("");
     setDate("");
     setTime("19:00");
@@ -53,8 +58,21 @@ export default function CreatePage() {
     setCuisines([]);
     setBudget("any");
     setError("");
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }
+  // 이 Next.js는 다른 화면으로 갈 때 이 페이지를 지우지 않고 숨겨 둔다(Activity, cacheComponents).
+  // 그래서 '추천받기' 뒤 돌아오면 '이동시간 계산 중…'이 그대로 남아 있었다. 숨겨질 때 진행 상태를 풀고,
+  // 모임을 이미 만들었으면 다음 모임을 위해 입력도 비운다.
+  const created = useRef(false);
+  useLayoutEffect(() => {
+    return () => {
+      setBusy(false);
+      if (created.current) {
+        created.current = false;
+        clearForm();
+      }
+    };
+  }, []);
+
   const ready = filled.length >= 2 && filled.every((r) => r.name.trim() && r.origin);
 
   async function submit(e: React.FormEvent) {
@@ -85,6 +103,7 @@ export default function CreatePage() {
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "추천에 실패했어요.");
       localStorage.setItem(`ft-admin-${body.id}`, body.adminToken);
+      created.current = true;
       router.push(`/m/${body.id}?k=${body.adminToken}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "추천에 실패했어요.");
